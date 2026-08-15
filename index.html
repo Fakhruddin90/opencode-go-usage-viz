@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OpenCode Go — Model Usage Limits</title>
+<meta name="description" content="Interactive visualization of OpenCode Go model usage limits — estimated requests by model across 5-hour, weekly, and monthly allowances." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0e'/%3E%3Crect x='6' y='18' width='6' height='8' rx='1.5' fill='%234ade80'/%3E%3Crect x='14' y='12' width='6' height='14' rx='1.5' fill='%2322d3ee'/%3E%3Crect x='22' y='6' width='6' height='20' rx='1.5' fill='%238b5cf6'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ================= TOKENS & RESET ================= */
+:root{
+  --bg:#0a0a0e;
+  --panel:#111118;
+  --panel2:#15151f;
+  --border:#21212d;
+  --border2:#2e2e3d;
+  --text:#e9e9f2;
+  --text2:#9c9cae;
+  --text3:#63637a;
+  --accent:#4ade80;
+  --accent-dim:rgba(74,222,128,.12);
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Code',Consolas,monospace;
+  --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{color-scheme:dark}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:14px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:48px;
+}
+body::before{
+  content:'';position:fixed;top:0;left:0;right:0;height:2px;z-index:60;
+  background:linear-gradient(90deg,#4ade80,#22d3ee,#8b5cf6);opacity:.85;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.hidden{display:none!important}
+button{font-family:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--text3);font-size:12px}
+
+/* ================= HEADER ================= */
+.site-head{padding:36px 0 18px}
+.head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+h1 .em{color:var(--text3);font-weight:400}
+.subtitle{color:var(--text2);font-size:14px;margin-top:4px}
+.src{color:var(--text3);font-size:11.5px;margin-top:8px;font-family:var(--mono)}
+.src::before{content:'⌁ ';opacity:.7}
+.tool-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px}
+.est-note{color:var(--text3);font-size:12px}
+.est-note b{color:var(--text2);font-weight:500}
+
+/* ================= SEGMENTED CONTROLS ================= */
+.seg{display:inline-flex;background:#0e0e15;border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px}
+.seg button{
+  border:0;background:transparent;color:var(--text2);cursor:pointer;
+  font-size:11px;font-weight:600;letter-spacing:.09em;padding:7px 14px;border-radius:7px;
+  transition:background .15s,color .15s;
+}
+.seg button:hover{color:var(--text)}
+.seg button.active{background:#1d1d29;color:var(--text);box-shadow:inset 0 0 0 1px var(--border2)}
+.period-seg button{padding:11px 22px;font-size:12px;letter-spacing:.14em}
+.period-seg button.active{background:#1d1d29;color:var(--accent);box-shadow:inset 0 0 0 1px rgba(74,222,128,.35)}
+.view-seg button{letter-spacing:.12em}
+
+/* ================= CARDS / GRID ================= */
+main{margin-top:8px}
+.card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;margin-bottom:16px;
+}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-2 .card{margin-bottom:0}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.card-head.simple{margin-bottom:2px}
+.card-head h2{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.card-sub{color:var(--text3);font-size:12px;margin:2px 0 10px}
+
+/* ================= HEADER CONTROLS ================= */
+.head-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.search{position:relative}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.45;pointer-events:none}
+.search input{
+  background:#0e0e15;border:1px solid var(--border);border-radius:8px;color:var(--text);
+  font-size:12.5px;padding:8px 12px 8px 30px;width:200px;outline:none;font-family:inherit;
+  transition:border-color .15s,width .2s;
+}
+.search input::placeholder{color:var(--text3)}
+.search input:focus{border-color:#3d3d55;width:220px}
+.ghost-btn{
+  background:transparent;border:1px solid var(--border);color:var(--text2);border-radius:8px;
+  font-size:11px;font-weight:600;letter-spacing:.08em;padding:8px 12px;cursor:pointer;transition:all .15s;
+}
+.ghost-btn:hover{border-color:#3d3d55;color:var(--text)}
+.select{
+  background:#0e0e15;border:1px solid var(--border);color:var(--text);border-radius:8px;
+  padding:7px 10px;font-size:12.5px;font-family:inherit;outline:none;cursor:pointer;
+}
+.select:focus{border-color:#3d3d55}
+
+/* ================= CHIPS ================= */
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 2px;align-items:center}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;background:#14141e;border:1px solid var(--border);
+  color:var(--text2);font-size:11.5px;border-radius:999px;padding:3.5px 10px;cursor:pointer;
+  transition:all .15s;font-family:inherit;
+}
+.chip:hover{border-color:#3d3d55;color:var(--text)}
+.chip.off{opacity:.32;text-decoration:line-through}
+.chip .dot{width:7px;height:7px;border-radius:50%;flex:none}
+.chip-action{
+  background:transparent;border:0;color:var(--text3);font-size:11px;letter-spacing:.05em;
+  cursor:pointer;padding:4px 6px;text-decoration:underline dotted;
+}
+.chip-action:hover{color:var(--accent)}
+
+/* ================= CHARTS ================= */
+.chart{width:100%}
+.chart-main{height:560px}
+.chart-relative{height:500px}
+.chart-dist{height:290px}
+.chart-family{height:330px}
+.scroll-box{max-height:540px;overflow-y:auto;overflow-x:hidden;margin-top:6px;padding-right:4px}
+.chart-compare{min-height:260px}
+.chart-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.focus-chip{
+  display:inline-flex;align-items:center;gap:8px;background:var(--accent-dim);
+  border:1px solid rgba(74,222,128,.3);color:#d9fbe6;font-size:12px;border-radius:8px;padding:6px 10px;
+  font-family:var(--mono);
+}
+.focus-chip button{background:transparent;border:0;color:var(--accent);cursor:pointer;font-size:13px;line-height:1;padding:0}
+.empty-note{color:var(--text3);font-size:13px;padding:24px 0;text-align:center;border:1px dashed var(--border);border-radius:8px}
+
+/* ================= STATS ================= */
+.stats-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.stat{background:#0e0e15;border:1px solid var(--border);border-radius:8px;padding:8px 11px}
+.stat-label{font-size:10px;letter-spacing:.08em;color:var(--text3);text-transform:uppercase}
+.stat-val{font-family:var(--mono);font-size:15px;margin-top:2px;color:var(--text)}
+.stat.accent .stat-val{color:var(--accent)}
+
+/* ================= COMPARE ================= */
+.compare-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.select-lg{flex:1;min-width:190px;max-width:320px;font-size:13px;padding:9px 10px}
+.vs{color:var(--text3);font-family:var(--mono);font-size:12px;letter-spacing:.12em}
+.cmp-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.cmp-name{width:190px;font-size:13px;color:var(--text2);display:flex;align-items:center;gap:8px;flex:none}
+.cmp-track{flex:1;height:26px;background:#0e0e15;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.cmp-fill{height:100%;width:0;transition:width .55s cubic-bezier(.4,0,.2,1);opacity:.9}
+.cmp-val{width:100px;text-align:right;font-family:var(--mono);font-size:13.5px;flex:none}
+.cmp-result{margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.cmp-ratio{font-family:var(--mono);font-size:36px;font-weight:600;letter-spacing:-.02em}
+.cmp-desc{color:var(--text2);font-size:13px;max-width:560px}
+.cmp-extra{color:var(--text3);font-size:12px;width:100%}
+
+/* ================= RANKING ================= */
+.rank-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+.rank-title{font-size:11px;letter-spacing:.09em;color:var(--text3);text-transform:uppercase;margin-bottom:8px}
+.rank-list{display:flex;flex-direction:column;gap:2px}
+.rank-item{
+  display:flex;align-items:center;gap:9px;background:transparent;border:1px solid transparent;border-radius:7px;
+  padding:5px 8px;cursor:pointer;text-align:left;color:var(--text2);width:100%;font-size:12.5px;transition:all .12s;
+}
+.rank-item:hover{background:#14141e;border-color:var(--border)}
+.rank-item.hl{background:var(--accent-dim);border-color:rgba(74,222,128,.3)}
+.rank-num{width:22px;font-family:var(--mono);font-size:11px;color:var(--text3);flex:none}
+.rank-item:nth-child(-n+3) .rank-num{color:var(--accent);font-weight:600}
+.rank-name{flex:1;display:flex;align-items:center;gap:7px;min-width:0}
+.rank-val{font-family:var(--mono);font-size:12px;color:var(--text);flex:none}
+
+/* ================= TABLE ================= */
+.table-scroll{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{
+  text-align:left;font-size:10.5px;letter-spacing:.08em;color:var(--text3);text-transform:uppercase;
+  padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;
+  font-weight:600;transition:color .12s;
+}
+th:hover{color:var(--text2)}
+th.num,td.num{text-align:right}
+td{padding:8px 12px;border-bottom:1px solid #1a1a26;color:var(--text2)}
+tbody tr{cursor:pointer;transition:background .1s}
+tbody tr:hover{background:#14141e}
+tbody tr.hl{background:var(--accent-dim)}
+tbody tr.hl td{color:var(--text)}
+th .arrow{opacity:.7;font-size:9px;margin-left:4px}
+
+/* ================= INFO / FOOTER ================= */
+.info-quote{
+  border-left:2px solid var(--accent);padding:4px 0 4px 14px;color:var(--text2);
+  max-width:800px;font-size:13.5px;
+}
+.allow-grid{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.allow{background:#0e0e15;border:1px solid var(--border);border-radius:9px;padding:10px 16px;display:flex;flex-direction:column;gap:2px}
+.allow-label{font-size:11px;color:var(--text3);letter-spacing:.04em}
+.allow-val{font-family:var(--mono);font-size:17px;color:var(--accent);font-weight:600}
+footer{color:var(--text3);font-size:11.5px;margin-top:8px;text-align:center}
+
+/* ================= RESPONSIVE ================= */
+@media (max-width:960px){
+  .grid-2{grid-template-columns:1fr}
+  .rank-grid{grid-template-columns:1fr;gap:20px}
+}
+@media (max-width:720px){
+  .site-head{padding-top:26px}
+  h1{font-size:20px}
+  .chart-main{height:480px}
+  .chart-relative{height:440px}
+  .chart-family{height:300px}
+  .stats-grid{grid-template-columns:repeat(3,1fr)}
+  .cmp-name{width:130px}
+  .cmp-val{width:80px;font-size:12.5px}
+  .search input{width:150px}
+  .search input:focus{width:170px}
+  .period-seg{width:100%;display:flex}
+  .period-seg button{flex:1;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<header class="site-head wrap">
+  <div class="head-row">
+    <div>
+      <h1>OpenCode Go <span class="em">—</span> Model Usage Limits</h1>
+      <p class="subtitle">Estimated requests by model across 5-hour, weekly, and monthly limits</p>
+      <p class="src">Source: OpenCode Go documentation</p>
+    </div>
+    <div class="seg view-seg" id="viewSeg" role="group" aria-label="View mode">
+      <button data-view="graph" class="active" aria-pressed="true">GRAPH</button>
+      <button data-view="table" aria-pressed="false">TABLE</button>
+    </div>
+  </div>
+  <div class="tool-row" id="toolRow">
+    <div class="seg period-seg" id="periodSeg" role="group" aria-label="Time period">
+      <button data-period="fiveHour">5 HOURS</button>
+      <button data-period="weekly">WEEKLY</button>
+      <button data-period="monthly" class="active">MONTHLY</button>
+    </div>
+    <div class="est-note">All values are <b>estimated request capacities</b> — not guaranteed limits</div>
+  </div>
+</header>
+
+<main class="wrap" id="vizView">
+
+  <!-- ============ PRIMARY: MAIN BAR CHART ============ -->
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2 id="mainTitle">Estimated Monthly Requests by Model</h2>
+        <p class="card-sub" id="mainSub">Sorted by capacity · logarithmic scale</p>
+      </div>
+      <div class="head-controls">
+        <div class="seg" id="scaleSeg" role="group" aria-label="Axis scale">
+          <button data-scale="linear">LINEAR</button>
+          <button data-scale="log" class="active">LOG</button>
+        </div>
+        <label class="search" aria-label="Filter models">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="searchInput" type="text" placeholder="Filter models…" autocomplete="off" spellcheck="false" />
+        </label>
+        <button class="ghost-btn" id="resetBtn" title="Reset filters, highlight, scale and period">RESET</button>
+      </div>
+    </div>
+    <div class="chip-row" id="chipRow" aria-label="Model visibility toggles"></div>
+    <div id="emptyNote" class="empty-note hidden">No models match the current filter.</div>
+    <div id="mainChart" class="chart chart-main"></div>
+    <div class="chart-foot">
+      <span id="focusChip" class="focus-chip hidden"></span>
+      <span class="muted">Bars are colored by model family · click a bar to focus, click again or RESET to clear</span>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <!-- ============ COMPARISON: GROUPED BARS ============ -->
+    <section class="card">
+      <div class="card-head simple">
+        <h2>5-Hour vs Weekly vs Monthly</h2>
+        <select id="compareSort" class="select" aria-label="Sort comparison chart">
+          <option value="monthly">Sort: Monthly capacity</option>
+          <option value="weekly">Sort: Weekly capacity</option>
+          <option value="fiveHour">Sort: 5-hour capacity</option>
+          <option value="name">Sort: Model name</option>
+        </select>
+      </div>
+      <p class="card-sub">Grouped horizontal bars — one model per row</p>
+      <div class="scroll-box"><div id="compareChart" class="chart chart-compare"></div></div>
+    </section>
+
+    <!-- ============ RELATIVE CAPACITY ============ -->
+    <section class="card">
+      <div class="card-head simple"><h2>Relative Model Capacity</h2></div>
+      <p class="card-sub">Monthly estimated requests as a % of the top model — DeepSeek V4 Flash</p>
+      <div id="relativeChart" class="chart chart-relative"></div>
+    </section>
+
+    <!-- ============ DISTRIBUTION ============ -->
+    <section class="card">
+      <div class="card-head simple"><h2>Capacity Distribution</h2></div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div id="distChart" class="chart chart-dist"></div>
+      <p class="card-sub" style="margin-top:8px">One dot per model, log scale · shaded band = 25th–75th percentile · dashed lines = median &amp; mean</p>
+    </section>
+
+    <!-- ============ FAMILIES ============ -->
+    <section class="card">
+      <div class="card-head simple"><h2>Model Families</h2></div>
+      <p class="card-sub">Highest-capacity model per family (monthly)</p>
+      <div id="familyChart" class="chart chart-family"></div>
+    </section>
+  </div>
+
+  <!-- ============ COMPARE MODELS ============ -->
+  <section class="card">
+    <div class="card-head simple"><h2>Compare Models</h2></div>
+    <div class="compare-controls">
+      <select id="cmpA" class="select select-lg" aria-label="Model A"></select>
+      <span class="vs">vs</span>
+      <select id="cmpB" class="select select-lg" aria-label="Model B"></select>
+      <div class="seg" id="cmpPeriodSeg" role="group" aria-label="Comparison period">
+        <button data-period="fiveHour">5H</button>
+        <button data-period="weekly">WEEKLY</button>
+        <button data-period="monthly" class="active">MONTHLY</button>
+      </div>
+    </div>
+    <div class="cmp-bars">
+      <div class="cmp-row">
+        <div class="cmp-name" id="cmpAName"></div>
+        <div class="cmp-track"><div class="cmp-fill" id="cmpABar"></div></div>
+        <div class="cmp-val num" id="cmpAVal"></div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-name" id="cmpBName"></div>
+        <div class="cmp-track"><div class="cmp-fill" id="cmpBBar"></div></div>
+        <div class="cmp-val num" id="cmpBVal"></div>
+      </div>
+    </div>
+    <div class="cmp-result">
+      <span class="cmp-ratio num" id="cmpRatio">—</span>
+      <span class="cmp-desc" id="cmpDesc"></span>
+      <span class="cmp-extra" id="cmpExtra"></span>
+    </div>
+  </section>
+
+  <!-- ============ RANKING ============ -->
+  <section class="card">
+    <div class="card-head simple"><h2>Model Ranking</h2></div>
+    <p class="card-sub">Click any row to focus that model across all charts</p>
+    <div class="rank-grid" id="rankGrid"></div>
+  </section>
+
+</main>
+
+<!-- ============ TABLE VIEW ============ -->
+<section class="wrap hidden" id="tableView">
+  <div class="card">
+    <div class="card-head simple"><h2>Usage Limits — Reference Table</h2></div>
+    <p class="card-sub">Estimated requests · click a column header to sort · click a row to focus the model</p>
+    <div class="table-scroll">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th data-key="name">Model<span class="arrow"></span></th>
+            <th data-key="fiveHour" class="num">5h Requests<span class="arrow"></span></th>
+            <th data-key="weekly" class="num">Weekly Requests<span class="arrow"></span></th>
+            <th data-key="monthly" class="num">Monthly Requests<span class="arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INFORMATION PANEL ============ -->
+<section class="wrap">
+  <div class="card">
+    <h2>What do these numbers mean?</h2>
+    <p class="info-quote" style="margin-top:10px">OpenCode Go usage limits are based on usage value. The request counts shown here are estimated request capacities published for comparison, and can vary depending on token usage and actual workload.</p>
+    <div class="allow-grid">
+      <div class="allow"><span class="allow-label">5-hour usage allowance</span><span class="allow-val">$12</span></div>
+      <div class="allow"><span class="allow-label">Weekly usage allowance</span><span class="allow-val">$30</span></div>
+      <div class="allow"><span class="allow-label">Monthly usage allowance</span><span class="allow-val">$60</span></div>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <p>Data: OpenCode Go documentation — estimated request capacities. Estimates, not guaranteed limits · Built with Apache ECharts · Single-file HTML, no backend</p>
+</footer>
+
+<!-- ============ ECHARTS (CDN + fallback) ============ -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>if(!window.echarts){document.write('<script src="https://unpkg.com/echarts@5/dist/echarts.min.js"><\/script>');}</script>
+
+<script>
+(function(){
+'use strict';
+
+/* ================================================================
+   1. DATA  —  source of truth: OpenCode Go documentation
+   ================================================================ */
+var MODELS = [
+  { "name": "Grok 4.5",        "family": "Grok",     "fiveHour": 120,    "weekly": 300,    "monthly": 600 },
+  { "name": "GLM-5.3",         "family": "GLM",      "fiveHour": 220,    "weekly": 540,    "monthly": 1080 },
+  { "name": "GLM-5.2",         "family": "GLM",      "fiveHour": 880,    "weekly": 2150,   "monthly": 4300 },
+  { "name": "GLM-5.1",         "family": "GLM",      "fiveHour": 880,    "weekly": 2150,   "monthly": 4300 },
+  { "name": "GPT 5.6 Luna",    "family": "GPT",      "fiveHour": 2050,   "weekly": 5100,   "monthly": 10250 },
+  { "name": "Kimi K3",         "family": "Kimi",     "fiveHour": 110,    "weekly": 250,    "monthly": 490 },
+  { "name": "Kimi K2.7 Code",  "family": "Kimi",     "fiveHour": 1350,   "weekly": 3380,   "monthly": 6750 },
+  { "name": "Kimi K2.6",       "family": "Kimi",     "fiveHour": 1150,   "weekly": 2880,   "monthly": 5750 },
+  { "name": "MiMo-V2.5",       "family": "MiMo",     "fiveHour": 30100,  "weekly": 75200,  "monthly": 150400 },
+  { "name": "MiMo-V2.5-Pro",   "family": "MiMo",     "fiveHour": 3250,   "weekly": 8150,   "monthly": 16300 },
+  { "name": "MiniMax M3",      "family": "MiniMax",  "fiveHour": 3200,   "weekly": 8000,   "monthly": 16000 },
+  { "name": "MiniMax M2.7",    "family": "MiniMax",  "fiveHour": 3400,   "weekly": 8500,   "monthly": 17000 },
+  { "name": "Qwen3.8 Max",     "family": "Qwen",     "fiveHour": 160,    "weekly": 400,    "monthly": 810 },
+  { "name": "Qwen3.7 Max",     "family": "Qwen",     "fiveHour": 340,    "weekly": 840,    "monthly": 1690 },
+  { "name": "Qwen3.7 Plus",    "family": "Qwen",     "fiveHour": 4300,   "weekly": 10800,  "monthly": 21600 },
+  { "name": "Qwen3.6 Plus",    "family": "Qwen",     "fiveHour": 3300,   "weekly": 8200,   "monthly": 16300 },
+  { "name": "DeepSeek V4 Pro", "family": "DeepSeek", "fiveHour": 3450,   "weekly": 8550,   "monthly": 17150 },
+  { "name": "DeepSeek V4 Flash","family": "DeepSeek","fiveHour": 31650,  "weekly": 79050,  "monthly": 158150 },
+  { "name": "Hy3",             "family": "Hy3",      "fiveHour": 4300,   "weekly": 10750,  "monthly": 21500 }
+];
+
+var FAMILY_COLORS = {
+  "DeepSeek":"#4c8dff", "Qwen":"#8b5cf6", "GLM":"#2dd4bf", "Kimi":"#fb7185",
+  "MiniMax":"#fbbf24",  "MiMo":"#fb923c", "Grok":"#cbd5e1", "GPT":"#22d3ee", "Hy3":"#a78bfa"
+};
+var PERIOD_COLORS = { fiveHour:"#56566e", weekly:"#9b9bb2", monthly:"#4ade80" };
+
+var PERIODS = {
+  fiveHour: { title:"5-Hour", short:"5h", label:"5-hour" },
+  weekly:   { title:"Weekly", short:"weekly", label:"Weekly" },
+  monthly:  { title:"Monthly", short:"monthly", label:"Monthly" }
+};
+
+var FONT  = "'Inter',-apple-system,'Segoe UI',Roboto,sans-serif";
+var MONO  = "'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Code',Consolas,monospace";
+var TT_STYLE = "background:#14141e;border:1px solid #2e2e3d;border-radius:8px;padding:10px 12px;" +
+  "box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:12px;line-height:1.6";
+
+/* ================================================================
+   2. STATE
+   ================================================================ */
+var defaults = {
+  period:"monthly", scale:"log", search:"", hidden:{},
+  highlight:null, compareSort:"monthly",
+  cmpA:"DeepSeek V4 Flash", cmpB:"Grok 4.5", cmpPeriod:"monthly", view:"graph"
+};
+var state = JSON.parse(JSON.stringify(defaults));
+state.hidden = {};
+var tableSort = { key:"monthly", dir:-1 };
+var byName = {};
+MODELS.forEach(function(m){ byName[m.name] = m; });
+var maxMonthly = Math.max.apply(null, MODELS.map(function(m){ return m.monthly; }));
+
+/* ================================================================
+   3. CALCULATIONS
+   ================================================================ */
+function fmt(n){ return n.toLocaleString("en-US"); }
+function relMonthly(m){ return m.monthly / maxMonthly * 100; }
+function dimOf(m){ return state.highlight ? (m.name === state.highlight ? 1 : 0.15) : 1; }
+function visibleModels(){
+  var q = state.search;
+  return MODELS.filter(function(m){
+    if (state.hidden[m.name]) return false;
+    if (q && (m.name + " " + m.family).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+}
+function statsFor(period){
+  var arr = visibleModels().map(function(m){ return m[period]; }).sort(function(a,b){ return a-b; });
+  var n = arr.length;
+  if (!n) return null;
+  var sum = arr.reduce(function(a,b){ return a+b; }, 0);
+  var mid = Math.floor(n/2);
+  var median = n % 2 ? arr[mid] : (arr[mid-1] + arr[mid]) / 2;
+  function pct(p){
+    var idx = p * (n - 1), lo = Math.floor(idx), hi = Math.ceil(idx);
+    return arr[lo] + (arr[hi] - arr[lo]) * (idx - lo);
+  }
+  return { min:arr[0], max:arr[n-1], mean:sum/n, median:median, p25:pct(0.25), p75:pct(0.75), count:n };
+}
+
+/* ================================================================
+   4. CHART FACTORIES (options)
+   ================================================================ */
+function axisCommon(){
+  return {
+    axisLine:{ lineStyle:{ color:"#26263a" } },
+    axisTick:{ show:false },
+    axisLabel:{ color:"#63637a", fontFamily:FONT, fontSize:11 }
+  };
+}
+
+function tooltipCommon(formatter){
+  return {
+    trigger:"item", confine:true, backgroundColor:"transparent",
+    extraCssText:TT_STYLE, textStyle:{ color:"#e9e9f2", fontFamily:FONT },
+    borderWidth:0, formatter:formatter
+  };
+}
+
+/* ---- main bar chart ---- */
+function mainOption(){
+  var ms = visibleModels().slice().sort(function(a,b){ return b[state.period] - a[state.period]; });
+  var log = state.scale === "log";
+  var compact = window.innerWidth < 560;
+  var data = ms.map(function(m){
+    var hl = state.highlight === m.name;
+    return {
+      value: m[state.period], name: m.name,
+      itemStyle:{
+        color: FAMILY_COLORS[m.family],
+        opacity: dimOf(m),
+        borderColor: hl ? "#ffffff" : "transparent",
+        borderWidth: hl ? 1.5 : 0,
+        borderRadius: [0,3,3,0]
+      },
+      label:{
+        show:true, position:"right", color:"#c9c9d6", fontFamily:MONO, fontSize:11,
+        formatter:function(){ return fmt(m[state.period]); }
+      }
+    };
+  });
+  return {
+    grid:{ left:168, right:104, top:8, bottom: compact ? 52 : 34 },
+    xAxis:{
+      type: log ? "log" : "value",
+      min: log ? 100 : 0,
+      max: log ? 200000 : null,
+      axisLabel:{
+        color:"#63637a", fontFamily:MONO, fontSize: compact ? 9 : 11,
+        rotate: compact ? 40 : 0,
+        formatter:function(v){ return v >= 1000 ? Math.round(v/1000) + "K" : v; }
+      },
+      splitLine:{ lineStyle:{ color:"#1a1a26" } },
+      axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    yAxis:{
+      type:"category", data: ms.map(function(m){ return m.name; }), inverse:true,
+      axisLabel:{ color:"#c9c9d6", fontFamily:FONT, fontSize:12, interval:0 },
+      axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    tooltip: tooltipCommon(function(p){
+      var m = byName[p.name];
+      if (!m) return "";
+      var r = relMonthly(m);
+      return "<b style='color:#e9e9f2'>" + m.name + "</b> <span style='color:#63637a'>· " + m.family + "</span><br/>" +
+        "5-hour: <b class='num'>" + fmt(m.fiveHour) + "</b><br/>" +
+        "Weekly: <b class='num'>" + fmt(m.weekly) + "</b><br/>" +
+        "Monthly: <b class='num' style='color:#4ade80'>" + fmt(m.monthly) + "</b><br/>" +
+        "<span style='color:#63637a'>" + (r < 10 ? r.toFixed(1) : Math.round(r)) + "% of top model</span>";
+    }),
+    series: [{
+      name: "requests", type:"bar", barWidth: 15,
+      data: data,
+      animationDuration: 550, animationDurationUpdate: 450, animationEasingUpdate: "cubicOut"
+    }]
+  };
+}
+
+/* ---- grouped comparison chart ---- */
+function compareOption(){
+  var ms = visibleModels().slice();
+  var k = state.compareSort;
+  if (k === "name") ms.sort(function(a,b){ return a.name.localeCompare(b.name); });
+  else ms.sort(function(a,b){ return b[k] - a[k]; });
+  var keys = ["fiveHour","weekly","monthly"];
+  var series = keys.map(function(key){
+    return {
+      name: PERIODS[key].label + " requests", type:"bar", barWidth: 8,
+      data: ms.map(function(m){
+        return { value: m[key], itemStyle:{ opacity: dimOf(m) } };
+      }),
+      itemStyle:{ color: PERIOD_COLORS[key], borderRadius:[0,2,2,0] },
+      emphasis:{ focus:"series" }
+    };
+  });
+  return {
+    grid:{ left:150, right:16, top:8, bottom:26 },
+    xAxis:{
+      type:"value", min:0,
+      axisLabel:{ color:"#63637a", fontFamily:MONO, fontSize:10, formatter:function(v){ return v >= 1000 ? Math.round(v/1000)+"K" : v; } },
+      splitLine:{ lineStyle:{ color:"#1a1a26" } }, axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    yAxis:{
+      type:"category", data: ms.map(function(m){ return m.name; }), inverse:true,
+      axisLabel:{ color:"#b9b9c8", fontFamily:FONT, fontSize:11, interval:0 },
+      axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    tooltip: tooltipCommon(function(p){
+      var m = byName[p.name];
+      if (!m) return "";
+      return "<b style='color:#e9e9f2'>" + m.name + "</b> <span style='color:#63637a'>· " + m.family + "</span><br/>" +
+        "<span style='color:#56566e'>■</span> 5-hour: <b class='num'>" + fmt(m.fiveHour) + "</b><br/>" +
+        "<span style='color:#9b9bb2'>■</span> Weekly: <b class='num'>" + fmt(m.weekly) + "</b><br/>" +
+        "<span style='color:#4ade80'>■</span> Monthly: <b class='num'>" + fmt(m.monthly) + "</b>";
+    }),
+    series: series,
+    animationDuration: 550, animationDurationUpdate: 450, animationEasingUpdate: "cubicOut"
+  };
+}
+
+/* ---- relative capacity chart ---- */
+function relativeOption(){
+  var ms = visibleModels().slice().sort(function(a,b){ return relMonthly(b) - relMonthly(a); });
+  var data = ms.map(function(m){
+    var r = relMonthly(m);
+    return {
+      value: r, name: m.name,
+      itemStyle:{ color: FAMILY_COLORS[m.family], opacity: dimOf(m), borderRadius:[0,3,3,0] },
+      label:{
+        show:true, position:"right", color:"#c9c9d6", fontFamily:MONO, fontSize:11,
+        formatter:function(){ return (r < 10 ? r.toFixed(1) : Math.round(r)) + "%"; }
+      }
+    };
+  });
+  return {
+    grid:{ left:150, right:70, top:8, bottom:30 },
+    xAxis:{
+      type:"value", min:0, max:100,
+      axisLabel:{ color:"#63637a", fontFamily:MONO, fontSize:11, formatter:function(v){ return v + "%"; } },
+      splitLine:{ lineStyle:{ color:"#1a1a26" } }, axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    yAxis:{
+      type:"category", data: ms.map(function(m){ return m.name; }), inverse:true,
+      axisLabel:{ color:"#c9c9d6", fontFamily:FONT, fontSize:12, interval:0 },
+      axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    tooltip: tooltipCommon(function(p){
+      var m = byName[p.name];
+      if (!m) return "";
+      var r = relMonthly(m);
+      return "<b style='color:#e9e9f2'>" + m.name + "</b> <span style='color:#63637a'>· " + m.family + "</span><br/>" +
+        "Monthly: <b class='num' style='color:#4ade80'>" + fmt(m.monthly) + "</b><br/>" +
+        "Relative: <b class='num'>" + (r < 1 ? r.toFixed(1) : r < 10 ? r.toFixed(1) : Math.round(r)) + "%</b> of " + fmt(maxMonthly) + " (top model)";
+    }),
+    series: [{
+      name: "relative", type:"bar", barWidth: 15,
+      data: data,
+      animationDuration: 550, animationDurationUpdate: 450, animationEasingUpdate: "cubicOut"
+    }]
+  };
+}
+
+/* ---- distribution (strip + quartile band) ---- */
+function distOption(){
+  var ms = visibleModels();
+  var key = state.period;
+  var s = statsFor(key);
+  if (!s) return null;
+  var pts = ms.map(function(m, i){
+    return {
+      value: [m[key], (i % 3) * 0.3 + 0.15, m.name],
+      symbolSize: 7,
+      itemStyle:{ color: FAMILY_COLORS[m.family], opacity: dimOf(m) }
+    };
+  });
+  var compact = window.innerWidth < 560;
+  return {
+    grid:{ left:46, right:20, top:26, bottom: compact ? 52 : 38 },
+    xAxis:{
+      type:"log", min:100, max:200000,
+      axisLabel:{ color:"#63637a", fontFamily:MONO, fontSize: compact ? 9 : 10, rotate: compact ? 40 : 0, formatter:function(v){ return v >= 1000 ? Math.round(v/1000)+"K" : v; } },
+      splitLine:{ lineStyle:{ color:"#1a1a26" } }, axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    yAxis:{ type:"value", min:0, max:1, show:false },
+    series:[{
+      type:"scatter",
+      data: pts,
+      tooltip:{
+        trigger:"item", confine:true, backgroundColor:"transparent", extraCssText:TT_STYLE,
+        textStyle:{ color:"#e9e9f2", fontFamily:FONT }, borderWidth:0,
+        formatter:function(p){
+          var m = byName[p.data[2]];
+          if (!m) return "";
+          return "<b style='color:#e9e9f2'>" + m.name + "</b> <span style='color:#63637a'>· " + m.family + "</span><br/>" +
+            PERIODS[key].label + ": <b class='num'>" + fmt(m[key]) + "</b>";
+        }
+      },
+      markArea:{
+        silent:true,
+        itemStyle:{ color:"rgba(76,141,255,.07)" },
+        data:[[{ xAxis: s.p25 }, { xAxis: s.p75 }]]
+      },
+      markLine:{
+        silent:true, symbol:"none",
+        label:{ fontFamily:MONO, fontSize:10 },
+        data:[
+          { xAxis: s.median, lineStyle:{ color:"#e9e9f2", type:"dashed" },
+            label:{ formatter:"median " + fmt(Math.round(s.median)), color:"#c9c9d6", position:"insideEndTop" } },
+          { xAxis: s.mean, lineStyle:{ color:"#4ade80", type:"dashed" },
+            label:{ formatter:"mean " + fmt(Math.round(s.mean)), color:"#4ade80", position:"insideEndBottom" } }
+        ]
+      }
+    }],
+    animationDuration: 550, animationDurationUpdate: 450, animationEasingUpdate: "cubicOut"
+  };
+}
+
+/* ---- family chart ---- */
+function familyOption(){
+  var fams = Object.keys(FAMILY_COLORS).map(function(f){
+    var members = MODELS.filter(function(m){ return m.family === f; });
+    var best = members.reduce(function(a,b){ return a.monthly >= b.monthly ? a : b; });
+    return { family:f, best:best, val:best.monthly };
+  }).sort(function(a,b){ return b.val - a.val; });
+  var data = fams.map(function(f){
+    return {
+      value: f.val, name: f.family,
+      itemStyle:{ color: FAMILY_COLORS[f.family], borderRadius:[0,3,3,0] },
+      label:{
+        show:true, position:"right", color:"#c9c9d6", fontFamily:MONO, fontSize:11,
+        formatter:function(p){ return fmt(p.value); }
+      }
+    };
+  });
+  return {
+    grid:{ left:92, right:90, top:8, bottom:28 },
+    xAxis:{
+      type:"value", min:0, max:160000,
+      axisLabel:{ color:"#63637a", fontFamily:MONO, fontSize:10, formatter:function(v){ return v >= 1000 ? Math.round(v/1000)+"K" : v; } },
+      splitLine:{ lineStyle:{ color:"#1a1a26" } }, axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    yAxis:{
+      type:"category", data: fams.map(function(f){ return f.family; }), inverse:true,
+      axisLabel:{ color:"#c9c9d6", fontFamily:FONT, fontSize:12, interval:0 },
+      axisLine:{ show:false }, axisTick:{ show:false }
+    },
+    tooltip: tooltipCommon(function(p){
+      var f = p.name;
+      var members = MODELS.filter(function(m){ return m.family === f; })
+        .sort(function(a,b){ return b.monthly - a.monthly; });
+      var html = "<b style='color:#e9e9f2'>" + f + "</b><br/>";
+      members.forEach(function(m){
+        html += m.name + ": <b class='num'>" + fmt(m.monthly) + "</b><br/>";
+      });
+      return html;
+    }),
+    series: [{
+      name: "family", type:"bar", barWidth: 17,
+      data: data,
+      animationDuration: 550, animationDurationUpdate: 450, animationEasingUpdate: "cubicOut"
+    }]
+  };
+}
+
+/* ================================================================
+   5. UI RENDERING
+   ================================================================ */
+var charts = {};
+function getChart(id){
+  var el = document.getElementById(id);
+  if (!charts[id]) charts[id] = echarts.init(el);
+  return charts[id];
+}
+
+function renderMain(){
+  var ms = visibleModels();
+  var empty = ms.length === 0;
+  document.getElementById("emptyNote").classList.toggle("hidden", !empty);
+  document.getElementById("mainChart").style.display = empty ? "none" : "";
+  document.getElementById("mainTitle").textContent =
+    "Estimated " + PERIODS[state.period].title + " Requests by Model";
+  document.getElementById("mainSub").textContent =
+    "Sorted by capacity · " + (state.scale === "log" ? "logarithmic" : "linear") + " scale";
+  if (!empty) getChart("mainChart").setOption(mainOption(), true);
+}
+
+function renderCompare(){
+  var ms = visibleModels();
+  var el = document.getElementById("compareChart");
+  var empty = ms.length === 0;
+  el.style.display = empty ? "none" : "";
+  if (empty) return;
+  el.style.height = Math.max(280, ms.length * 36 + 70) + "px";
+  getChart("compareChart").setOption(compareOption(), true);
+}
+
+function renderRelative(){
+  var ms = visibleModels();
+  var el = document.getElementById("relativeChart");
+  var empty = ms.length === 0;
+  el.style.display = empty ? "none" : "";
+  if (!empty) getChart("relativeChart").setOption(relativeOption(), true);
+}
+
+function renderDist(){
+  var el = document.getElementById("distChart");
+  var opt = distOption();
+  el.style.display = opt ? "" : "none";
+  if (opt) getChart("distChart").setOption(opt, true);
+  renderStats();
+}
+
+function renderStats(){
+  var grid = document.getElementById("statsGrid");
+  var s = statsFor(state.period);
+  if (!s){ grid.innerHTML = ""; return; }
+  var period = PERIODS[state.period].short.toUpperCase();
+  var items = [
+    ["MIN", s.min], ["P25", s.p25], ["MEDIAN", s.median],
+    ["MEAN", s.mean], ["P75", s.p75], ["MAX", s.max]
+  ];
+  grid.innerHTML = items.map(function(it){
+    var accent = it[0] === "MEDIAN" || it[0] === "MAX";
+    return "<div class='stat" + (accent ? " accent" : "") + "'>" +
+      "<div class='stat-label'>" + it[0] + " · " + period + "</div>" +
+      "<div class='stat-val'>" + fmt(Math.round(it[1])) + "</div></div>";
+  }).join("");
+}
+
+function renderFamily(){
+  getChart("familyChart").setOption(familyOption(), true);
+}
+
+function renderChips(){
+  var q = state.search;
+  var row = document.getElementById("chipRow");
+  var list = MODELS.filter(function(m){
+    return !q || (m.name + " " + m.family).toLowerCase().indexOf(q) !== -1;
+  });
+  var html = "";
+  list.forEach(function(m){
+    html += "<button class='chip" + (state.hidden[m.name] ? " off" : "") + "' data-chip='" + m.name + "'>" +
+      "<span class='dot' style='background:" + FAMILY_COLORS[m.family] + "'></span>" + m.name + "</button>";
+  });
+  html += "<button class='chip-action' id='chipShowAll'>show all</button>" +
+          "<button class='chip-action' id='chipHideAll'>hide all</button>";
+  row.innerHTML = html;
+}
+
+function renderFocusChip(){
+  var chip = document.getElementById("focusChip");
+  if (!state.highlight){
+    chip.classList.add("hidden");
+    return;
+  }
+  var m = byName[state.highlight];
+  chip.classList.remove("hidden");
+  chip.innerHTML =
+    "Focus: " + m.name + " · 5h " + fmt(m.fiveHour) + " · wk " + fmt(m.weekly) + " · mo " + fmt(m.monthly) +
+    " <button id='clearFocus' title='Clear focus'>&times;</button>";
+  document.getElementById("clearFocus").onclick = function(){ setHighlight(null); };
+}
+
+function setHighlight(name){
+  if (!name || !byName[name]) name = null;
+  state.highlight = (state.highlight === name) ? null : name;
+  renderAll();
+}
+
+function renderRanking(){
+  var grid = document.getElementById("rankGrid");
+  var cols = [["fiveHour","Highest 5-Hour Capacity"],["weekly","Highest Weekly Capacity"],["monthly","Highest Monthly Capacity"]];
+  var html = "";
+  cols.forEach(function(c){
+    var key = c[0];
+    var list = MODELS.slice().sort(function(a,b){ return b[key] - a[key]; });
+    html += "<div class='rank-col'><div class='rank-title'>" + c[1] + "</div><div class='rank-list'>";
+    list.forEach(function(m, i){
+      html += "<button class='rank-item" + (state.highlight === m.name ? " hl" : "") + "' data-rank='" + m.name + "'>" +
+        "<span class='rank-num'>" + (i + 1) + "</span>" +
+        "<span class='rank-name'><span class='dot' style='background:" + FAMILY_COLORS[m.family] + "'></span>" + m.name + "</span>" +
+        "<span class='rank-val'>" + fmt(m[key]) + "</span></button>";
+    });
+    html += "</div></div>";
+  });
+  grid.innerHTML = html;
+}
+
+/* ---- compare models ---- */
+function populateCompareSelects(){
+  var opts = MODELS.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })
+    .map(function(m){ return "<option value='" + m.name + "'>" + m.name + "</option>"; }).join("");
+  document.getElementById("cmpA").innerHTML = opts;
+  document.getElementById("cmpB").innerHTML = opts;
+  document.getElementById("cmpA").value = state.cmpA;
+  document.getElementById("cmpB").value = state.cmpB;
+}
+
+function renderCompareUI(){
+  var a = byName[state.cmpA], b = byName[state.cmpB];
+  var key = state.cmpPeriod;
+  var av = a[key], bv = b[key];
+  var mx = Math.max(av, bv);
+  var pctA = av / mx * 100, pctB = bv / mx * 100;
+  var barA = document.getElementById("cmpABar"), barB = document.getElementById("cmpBBar");
+  barA.style.width = pctA + "%"; barB.style.width = pctB + "%";
+  barA.style.background = FAMILY_COLORS[a.family];
+  barB.style.background = FAMILY_COLORS[b.family];
+  document.getElementById("cmpAName").innerHTML =
+    "<span class='dot' style='background:" + FAMILY_COLORS[a.family] + "'></span>" + a.name;
+  document.getElementById("cmpBName").innerHTML =
+    "<span class='dot' style='background:" + FAMILY_COLORS[b.family] + "'></span>" + b.name;
+  document.getElementById("cmpAVal").textContent = fmt(av);
+  document.getElementById("cmpBVal").textContent = fmt(bv);
+  var ratioEl = document.getElementById("cmpRatio");
+  var desc = document.getElementById("cmpDesc");
+  var extra = document.getElementById("cmpExtra");
+  var pLabel = PERIODS[key].label.toLowerCase();
+  if (av === bv){
+    ratioEl.textContent = "1.0×";
+    ratioEl.style.color = "#e9e9f2";
+    desc.textContent = a.name + " and " + b.name + " offer equal estimated " + pLabel + " capacity (" + fmt(av) + " requests).";
+    extra.textContent = "";
+  } else if (av > bv){
+    var r = av / bv;
+    ratioEl.textContent = r.toFixed(1) + "×";
+    ratioEl.style.color = "#4ade80";
+    desc.textContent = a.name + " provides " + r.toFixed(1) + "× more estimated requests than " + b.name +
+      " (" + pLabel + "): " + fmt(av) + " vs " + fmt(bv) + ".";
+    extra.textContent = b.name + " has " + (100/r).toFixed(1) + "% of " + a.name + "'s " + pLabel + " capacity.";
+  } else {
+    var r2 = bv / av;
+    ratioEl.textContent = r2.toFixed(1) + "×";
+    ratioEl.style.color = "#4ade80";
+    desc.textContent = b.name + " provides " + r2.toFixed(1) + "× more estimated requests than " + a.name +
+      " (" + pLabel + "): " + fmt(bv) + " vs " + fmt(av) + ".";
+    extra.textContent = a.name + " has " + (100/r2).toFixed(1) + "% of " + b.name + "'s " + pLabel + " capacity.";
+  }
+}
+
+/* ---- table ---- */
+function renderTable(){
+  var rows = MODELS.slice().sort(function(a,b){
+    if (tableSort.key === "name") return tableSort.dir * a.name.localeCompare(b.name);
+    return tableSort.dir * (a[tableSort.key] - b[tableSort.key]);
+  });
+  var html = "";
+  rows.forEach(function(m){
+    html += "<tr data-row='" + m.name + "'" + (state.highlight === m.name ? " class='hl'" : "") + ">" +
+      "<td>" + m.name + "</td>" +
+      "<td class='num'>" + fmt(m.fiveHour) + "</td>" +
+      "<td class='num'>" + fmt(m.weekly) + "</td>" +
+      "<td class='num'>" + fmt(m.monthly) + "</td></tr>";
+  });
+  document.querySelector("#dataTable tbody").innerHTML = html;
+  document.querySelectorAll("#dataTable thead th").forEach(function(th){
+    var arrow = th.querySelector(".arrow");
+    arrow.textContent = th.dataset.key === tableSort.key ? (tableSort.dir === -1 ? "▼" : "▲") : "";
+  });
+}
+
+function renderAll(){
+  renderMain(); renderCompare(); renderRelative(); renderDist();
+  renderFamily(); renderChips(); renderFocusChip(); renderRanking();
+  renderCompareUI(); renderTable();
+}
+
+/* ================================================================
+   6. EVENTS & INIT
+   ================================================================ */
+function bindChartClick(id, nameFromParams){
+  var c = charts[id];
+  c.off("click");
+  c.on("click", function(p){
+    if (!p || !p.seriesType){ setHighlight(null); return; }
+    setHighlight(nameFromParams(p));
+  });
+}
+
+function bindAllChartClicks(){
+  bindChartClick("mainChart", function(p){ return p.name; });
+  bindChartClick("relativeChart", function(p){ return p.name; });
+  bindChartClick("compareChart", function(p){ return p.name; });
+  bindChartClick("distChart", function(p){ return p.data[2]; });
+  bindChartClick("familyChart", function(p){
+    var fam = p.name;
+    var best = MODELS.filter(function(m){ return m.family === fam; })
+      .reduce(function(a,b){ return a.monthly >= b.monthly ? a : b; });
+    return best.name;
+  });
+}
+
+document.getElementById("periodSeg").addEventListener("click", function(e){
+  var btn = e.target.closest("button"); if (!btn) return;
+  state.period = btn.dataset.period;
+  this.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b === btn); });
+  renderAll();
+});
+
+document.getElementById("scaleSeg").addEventListener("click", function(e){
+  var btn = e.target.closest("button"); if (!btn) return;
+  state.scale = btn.dataset.scale;
+  this.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b === btn); });
+  renderMain();
+});
+
+document.getElementById("viewSeg").addEventListener("click", function(e){
+  var btn = e.target.closest("button"); if (!btn) return;
+  state.view = btn.dataset.view;
+  this.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b === btn); });
+  var graph = state.view === "graph";
+  document.getElementById("vizView").classList.toggle("hidden", !graph);
+  document.getElementById("tableView").classList.toggle("hidden", graph);
+  document.getElementById("toolRow").classList.toggle("hidden", !graph);
+  setTimeout(function(){ Object.keys(charts).forEach(function(k){ charts[k].resize(); }); }, 60);
+});
+
+document.getElementById("compareSort").addEventListener("change", function(){
+  state.compareSort = this.value;
+  renderCompare();
+});
+
+document.getElementById("cmpPeriodSeg").addEventListener("click", function(e){
+  var btn = e.target.closest("button"); if (!btn) return;
+  state.cmpPeriod = btn.dataset.period;
+  this.querySelectorAll("button").forEach(function(b){ b.classList.toggle("active", b === btn); });
+  renderCompareUI();
+});
+
+document.getElementById("cmpA").addEventListener("change", function(){ state.cmpA = this.value; renderCompareUI(); });
+document.getElementById("cmpB").addEventListener("change", function(){ state.cmpB = this.value; renderCompareUI(); });
+
+document.getElementById("chipRow").addEventListener("click", function(e){
+  var chip = e.target.closest("[data-chip]");
+  if (chip){
+    var name = chip.dataset.chip;
+    state.hidden[name] = !state.hidden[name];
+    renderAll();
+    return;
+  }
+  if (e.target.id === "chipShowAll"){ state.hidden = {}; renderAll(); }
+  if (e.target.id === "chipHideAll"){
+    state.hidden = {};
+    MODELS.forEach(function(m){ state.hidden[m.name] = true; });
+    renderAll();
+  }
+});
+
+var debounce;
+document.getElementById("searchInput").addEventListener("input", function(){
+  clearTimeout(debounce);
+  var inp = this;
+  debounce = setTimeout(function(){
+    state.search = inp.value.trim().toLowerCase();
+    renderAll();
+  }, 120);
+});
+document.getElementById("searchInput").addEventListener("keydown", function(e){
+  if (e.key === "Escape"){ this.value = ""; state.search = ""; renderAll(); }
+});
+
+document.getElementById("resetBtn").addEventListener("click", function(){
+  state = JSON.parse(JSON.stringify(defaults));
+  state.hidden = {};
+  tableSort = { key:"monthly", dir:-1 };
+  document.getElementById("searchInput").value = "";
+  document.getElementById("periodSeg").querySelectorAll("button").forEach(function(b){
+    b.classList.toggle("active", b.dataset.period === state.period);
+  });
+  document.getElementById("scaleSeg").querySelectorAll("button").forEach(function(b){
+    b.classList.toggle("active", b.dataset.scale === state.scale);
+  });
+  document.getElementById("cmpPeriodSeg").querySelectorAll("button").forEach(function(b){
+    b.classList.toggle("active", b.dataset.period === state.cmpPeriod);
+  });
+  document.getElementById("compareSort").value = state.compareSort;
+  document.getElementById("cmpA").value = state.cmpA;
+  document.getElementById("cmpB").value = state.cmpB;
+  renderAll();
+});
+
+document.querySelector("#dataTable thead").addEventListener("click", function(e){
+  var th = e.target.closest("th"); if (!th) return;
+  var key = th.dataset.key;
+  if (tableSort.key === key) tableSort.dir = -tableSort.dir;
+  else { tableSort.key = key; tableSort.dir = key === "name" ? 1 : -1; }
+  renderTable();
+});
+
+document.querySelector("#dataTable tbody").addEventListener("click", function(e){
+  var tr = e.target.closest("tr"); if (!tr) return;
+  setHighlight(tr.dataset.row);
+});
+
+document.getElementById("rankGrid").addEventListener("click", function(e){
+  var it = e.target.closest("[data-rank]"); if (!it) return;
+  setHighlight(it.dataset.rank);
+});
+
+var resizeTimer;
+var lastCompact = window.innerWidth < 560;
+window.addEventListener("resize", function(){
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){
+    var nowCompact = window.innerWidth < 560;
+    if (nowCompact !== lastCompact){ lastCompact = nowCompact; renderMain(); renderDist(); }
+    Object.keys(charts).forEach(function(k){ charts[k].resize(); });
+  }, 150);
+});
+
+/* ---- init ---- */
+function init(){
+  if (typeof echarts === "undefined"){
+    document.body.insertAdjacentHTML("afterbegin",
+      "<div style='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99;background:#3b1d1d;border:1px solid #7a3333;color:#ffb4b4;padding:10px 16px;border-radius:8px;font-size:13px'>" +
+      "Chart library (ECharts) failed to load from CDN — check your internet connection and reload.</div>");
+    return;
+  }
+  populateCompareSelects();
+  renderAll();
+  bindAllChartClicks();
+}
+init();
+
+})();
+</script>
+</body>
+</html>
