@@ -13,16 +13,21 @@ print(f"Parsed {len(models)} models from index.html")
 
 # ---- 2. Compare against spec table ----
 expected = [
-    ("Grok 4.5", 120, 300, 600), ("GLM-5.3", 220, 540, 1080),
+    ("GLM-5.3-Flash", 6320, 15790, 31580), ("GLM-5.3", 220, 540, 1080),
     ("GLM-5.2", 880, 2150, 4300), ("GLM-5.1", 880, 2150, 4300),
-    ("GPT 5.6 Luna", 2050, 5100, 10250), ("Kimi K3", 110, 250, 490),
-    ("Kimi K2.7 Code", 1350, 3380, 6750), ("Kimi K2.6", 1150, 2880, 5750),
+    ("Kimi K3", 110, 250, 490), ("Kimi K2.7 Code", 1350, 3380, 6750),
+    ("Kimi K2.6", 1150, 2880, 5750), ("LongCat-2.0", 11400, 28600, 57200),
     ("MiMo-V2.5", 30100, 75200, 150400), ("MiMo-V2.5-Pro", 3250, 8150, 16300),
     ("MiniMax M3", 3200, 8000, 16000), ("MiniMax M2.7", 3400, 8500, 17000),
-    ("Qwen3.8 Max", 160, 400, 810), ("Qwen3.7 Max", 340, 840, 1690),
-    ("Qwen3.7 Plus", 4300, 10800, 21600), ("Qwen3.6 Plus", 3300, 8200, 16300),
-    ("DeepSeek V4 Pro", 3450, 8550, 17150), ("DeepSeek V4 Flash", 31650, 79050, 158150),
-    ("Hy3", 4300, 10750, 21500),
+    ("Muse Spark 1.3 Contributor", 45300, 113300, 226600),
+    ("Muse Spark 1.2 Contributor", 45300, 113300, 226600),
+    ("Qwen3.8 Max", 160, 400, 810), ("Qwen3.8 Flash", 5400, 13500, 27000),
+    ("Qwen3.7 Max", 170, 420, 840), ("Qwen3.7 Plus", 4300, 10800, 21600),
+    ("Qwen3.6 Plus", 3300, 8200, 16300), ("DeepSeek V4.1 Flash", 6500, 16250, 32500),
+    ("DeepSeek V4 Pro", 1050, 2600, 5200), ("DeepSeek V4 Flash", 13000, 32500, 65000),
+    ("DeepSeek V4 Flash Vision Exp", 6500, 16250, 32500), ("Hy4 preview", 1350, 3380, 6770),
+    ("Hy3", 4300, 10750, 21500), ("Grok 4.6", 169, 423, 845),
+    ("GPT 5.6 Luna", 2050, 5100, 10250),
 ]
 errs = []
 if len(models) != len(expected):
@@ -47,17 +52,17 @@ monthly = sorted(m["monthly"] for m in models)
 mx, mn = max(monthly), min(monthly)
 med = statistics.median(monthly)
 mean = statistics.mean(monthly)
-print("\n--- stats (monthly, all 19 models) ---")
+print("\n--- stats (monthly, all 27 models) ---")
 print(f"  min={mn}  median={med}  max={mx}  mean={round(mean)}")
-assert mn == 490 and mx == 158150 and med == 10250, "stats mismatch"
+assert mn == 490 and mx == 226600 and med == 16300, "stats mismatch"
 
-flash = next(x for x in models if x["name"] == "DeepSeek V4 Flash")
-grok = next(x for x in models if x["name"] == "Grok 4.5")
-ratio = flash["monthly"] / grok["monthly"]
-print(f"  Flash/Grok monthly ratio = {ratio:.1f}x (spec: 263.6x)")
-assert abs(ratio - 263.583) < 0.01
+top = next(x for x in models if x["name"] == "Muse Spark 1.3 Contributor")
+bottom = next(x for x in models if x["name"] == "Kimi K3")
+ratio = top["monthly"] / bottom["monthly"]
+print(f"  Muse/Kimi monthly ratio = {ratio:.1f}x (spec: 462.4x)")
+assert abs(ratio - 462.449) < 0.01
 
-for name, exp in [("MiMo-V2.5", 95.1), ("MiniMax M2.7", 10.7), ("Kimi K3", 0.3)]:
+for name, exp in [("MiMo-V2.5", 66.4), ("DeepSeek V4 Flash", 28.7), ("Kimi K3", 0.2)]:
     md = next(x for x in models if x["name"] == name)
     r = md["monthly"] / mx * 100
     print(f"  relative {name}: {r:.1f}% (spec ~{exp}%)")
@@ -66,18 +71,19 @@ for name, exp in [("MiMo-V2.5", 95.1), ("MiniMax M2.7", 10.7), ("Kimi K3", 0.3)]
 # 5-hour & weekly ranges per spec
 fives = sorted(m["fiveHour"] for m in models)
 weeks = sorted(m["weekly"] for m in models)
-print(f"  5h range: {fives[0]}..{fives[-1]}  (Kimi K3 110 .. Flash 31650 per table)")
-print(f"  wk range: {weeks[0]}..{weeks[-1]}  (spec 250..79050)")
-assert fives[0] == 110 and fives[-1] == 31650 and weeks[0] == 250 and weeks[-1] == 79050
+print(f"  5h range: {fives[0]}..{fives[-1]}  (Kimi K3 110 .. Muse 45300 per table)")
+print(f"  wk range: {weeks[0]}..{weeks[-1]}  (spec 250..113300)")
+assert fives[0] == 110 and fives[-1] == 45300 and weeks[0] == 250 and weeks[-1] == 113300
 
-# family grouping: 9 families, DeepSeek best = Flash
+# family grouping: 11 families, with Muse highest monthly
 families = {}
 for md in models:
     families.setdefault(md["family"], []).append(md["name"])
 print(f"\n--- families ({len(families)}) ---")
 for f in sorted(families):
     print(f"  {f}: {', '.join(families[f])}")
-assert len(families) == 9
+assert len(families) == 11
+assert max(models, key=lambda x: x["monthly"])["name"] == "Muse Spark 1.3 Contributor"
 
 # ---- 4. node --check on the inline script ----
 scripts = re.findall(r"<script>(.*?)</script>", src, re.S)

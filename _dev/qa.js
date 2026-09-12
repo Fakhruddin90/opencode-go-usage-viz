@@ -1,5 +1,5 @@
-// QA driver: OpenCode Go usage-limit viz — playwright-core + system Chrome
-const { chromium } = require('playwright-core');
+// QA driver: OpenCode Go usage viz — Playwright + system Chrome
+const { chromium } = require('playwright');
 const path = require('path');
 
 const URL = 'file:///D:/hermes-workspace/opencode-go-usage-viz/index.html';
@@ -31,16 +31,16 @@ function check(name, ok, detail) {
   check('echarts loaded', await page.evaluate(() => typeof echarts === 'object'));
   check('5 chart canvases', (await page.evaluate(() => document.querySelectorAll('canvas').length)) === 5,
     await page.evaluate(() => document.querySelectorAll('canvas').length) + ' canvases');
-  check('19 filter chips', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 19);
+  check('27 filter chips', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 27);
   check('main title default', (await page.evaluate(() => document.getElementById('mainTitle').textContent)) === 'Estimated Monthly Requests by Model');
   check('scale default LOG', await page.evaluate(() => document.querySelector('#scaleSeg button.active').dataset.scale) === 'log');
   const stats = await page.evaluate(() => [...document.querySelectorAll('#statsGrid .stat-val')].map(e => e.textContent));
-  check('stats min/median/max', stats[0] === '490' && stats[2] === '10,250' && stats[5] === '158,150', stats.join(' / '));
-  check('compare ratio default 263.6x', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '263.6×',
+  check('stats min/median/max', stats[0] === '490' && stats[2] === '16,300' && stats[5] === '226,600', stats.join(' / '));
+  check('compare ratio default 462.4x', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '462.4×',
     await page.evaluate(() => document.getElementById('cmpDesc').textContent));
   check('3 ranking columns', (await page.evaluate(() => document.querySelectorAll('.rank-col').length)) === 3);
-  check('ranking #1 monthly = Flash', (await page.evaluate(() => document.querySelectorAll('.rank-col')[2].querySelector('.rank-item .rank-name').textContent.trim())) === 'DeepSeek V4 Flash');
-  check('table 19 rows', (await page.evaluate(() => document.querySelectorAll('#dataTable tbody tr').length)) === 19);
+  check('ranking #1 monthly = Muse Spark 1.3', (await page.evaluate(() => document.querySelectorAll('.rank-col')[2].querySelector('.rank-item .rank-name').textContent.trim())) === 'Muse Spark 1.3 Contributor');
+  check('table 27 rows', (await page.evaluate(() => document.querySelectorAll('#dataTable tbody tr').length)) === 27);
   await page.screenshot({ path: SHOTS + '/01-main-log-monthly.png' });
 
   // --- period switching ---
@@ -48,7 +48,7 @@ function check(name, ok, detail) {
   await page.waitForTimeout(900);
   check('period → weekly title', (await page.evaluate(() => document.getElementById('mainTitle').textContent)) === 'Estimated Weekly Requests by Model');
   const statsW = await page.evaluate(() => [...document.querySelectorAll('#statsGrid .stat-val')].map(e => e.textContent));
-  check('weekly stats min/max', statsW[0] === '250' && statsW[5] === '79,050', statsW.join(' / '));
+  check('weekly stats min/max', statsW[0] === '250' && statsW[5] === '113,300', statsW.join(' / '));
   await page.click('#periodSeg button[data-period="fiveHour"]');
   await page.waitForTimeout(900);
   check('period → 5-hour title', (await page.evaluate(() => document.getElementById('mainTitle').textContent)) === 'Estimated 5-Hour Requests by Model');
@@ -64,7 +64,7 @@ function check(name, ok, detail) {
   // --- search ---
   await page.fill('#searchInput', 'qwen');
   await page.waitForTimeout(600);
-  check('search narrows chips to 4', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 4,
+  check('search narrows chips to 5', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 5,
     await page.evaluate(() => [...document.querySelectorAll('#chipRow .chip')].map(c => c.textContent).join(',')));
   check('search hides non-matches (emptyNote hidden)', await page.evaluate(() => document.getElementById('emptyNote').classList.contains('hidden')));
   await page.fill('#searchInput', 'zzznomatch');
@@ -75,10 +75,10 @@ function check(name, ok, detail) {
   await page.waitForTimeout(600);
 
   // --- chip hide/show ---
-  await page.click('#chipRow .chip[data-chip="Grok 4.5"]');
+  await page.click('#chipRow .chip[data-chip="Grok 4.6"]');
   await page.waitForTimeout(400);
-  check('chip toggles off', await page.evaluate(() => document.querySelector('#chipRow .chip[data-chip="Grok 4.5"]').classList.contains('off')));
-  check('table still 19 rows (unfiltered)', (await page.evaluate(() => document.querySelectorAll('#dataTable tbody tr').length)) === 19);
+  check('chip toggles off', await page.evaluate(() => document.querySelector('#chipRow .chip[data-chip="Grok 4.6"]').classList.contains('off')));
+  check('table still 27 rows (unfiltered)', (await page.evaluate(() => document.querySelectorAll('#dataTable tbody tr').length)) === 27);
   await page.click('#chipRow #chipShowAll');
   await page.waitForTimeout(400);
 
@@ -106,10 +106,10 @@ function check(name, ok, detail) {
   const barW = await page.evaluate(() => document.querySelectorAll('.cmp-fill')[0].style.width);
   check('proportional bar width 100%', barW === '100%', barW);
   await page.selectOption('#cmpA', 'DeepSeek V4 Flash');
-  await page.selectOption('#cmpB', 'Grok 4.5');
+  await page.selectOption('#cmpB', 'Kimi K3');
   await page.click('#cmpPeriodSeg button[data-period="fiveHour"]');
   await page.waitForTimeout(600);
-  check('compare 5h ratio 263.8x', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '263.8×');
+  check('compare 5h ratio 118.2x', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '118.2×');
   await page.screenshot({ path: SHOTS + '/05-compare.png' });
 
   // --- compare sort select ---
@@ -131,7 +131,7 @@ function check(name, ok, detail) {
   await page.click('#dataTable thead th[data-key="fiveHour"]');
   await page.waitForTimeout(300);
   const firstRow2 = await page.evaluate(() => document.querySelector('#dataTable tbody tr td').textContent);
-  check('table sorted by 5h desc', firstRow2 === 'DeepSeek V4 Flash', firstRow2);
+  check('table sorted by 5h desc', firstRow2 === 'Muse Spark 1.3 Contributor', firstRow2);
   await page.screenshot({ path: SHOTS + '/06-table.png' });
   await page.click('#viewSeg button[data-view="graph"]');
   await page.waitForTimeout(400);
@@ -141,8 +141,8 @@ function check(name, ok, detail) {
   await page.waitForTimeout(600);
   check('reset restores monthly title', (await page.evaluate(() => document.getElementById('mainTitle').textContent)) === 'Estimated Monthly Requests by Model');
   check('reset restores LOG', await page.evaluate(() => document.querySelector('#scaleSeg button.active').dataset.scale) === 'log');
-  check('reset clears search + chips', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 19);
-  check('reset restores compare defaults', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '263.6×');
+  check('reset clears search + chips', (await page.evaluate(() => document.querySelectorAll('#chipRow .chip').length)) === 27);
+  check('reset restores compare defaults', (await page.evaluate(() => document.getElementById('cmpRatio').textContent)) === '462.4×');
 
   // --- full page + mobile ---
   await page.setViewportSize({ width: 1280, height: 900 });

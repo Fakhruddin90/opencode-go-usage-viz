@@ -49,5 +49,5 @@ def probe(path, expect_rows, label):
 
 if __name__ == "__main__":
     base = r"D:\hermes-workspace\opencode-go-usage-viz\qa-shots"
-    r1 = probe(f"{base}\\01-main-log-monthly.png", 19, "main-log-monthly")
+    r1 = probe(f"{base}\\01-main-log-monthly.png", 27, "main-log-monthly")
     sys.exit(0 if r1 else 1)

@@ -46,10 +46,10 @@ def probe(path, expect_rows, label, min_frac=None):
 
 base = r"D:\hermes-workspace\opencode-go-usage-viz\qa-shots"
 r = []
-r.append(probe(f"{base}\\el-mainChart.png", 19, "main-log-monthly", 0.15))
-r.append(probe(f"{base}\\el-relativeChart.png", 19, "relative", 0.02))
-r.append(probe(f"{base}\\el-familyChart.png", 9, "family", 0.02))
-r.append(probe(f"{base}\\el-compareChart.png", 19, "compare-grouped", None))
-r.append(probe(f"{base}\\el-distChart.png", 19, "distribution-scatter", None))
-r.append(probe(f"{base}\\el-main-linear.png", 19, "main-linear-5h?", None))
+r.append(probe(f"{base}\\el-mainChart.png", 27, "main-log-monthly", 0.15))
+r.append(probe(f"{base}\\el-relativeChart.png", 27, "relative", 0.02))
+r.append(probe(f"{base}\\el-familyChart.png", 11, "family", 0.02))
+r.append(probe(f"{base}\\el-compareChart.png", 27, "compare-grouped", None))
+r.append(probe(f"{base}\\el-distChart.png", 27, "distribution-scatter", None))
+r.append(probe(f"{base}\\el-main-linear.png", 27, "main-linear-5h?", None))
 sys.exit(0 if all(r) else 1)
